@@ -76,6 +76,7 @@ After installing Rust, download this repository.
 | `--meshopt`            | Enable meshopt compression (`EXT_meshopt_compression`)                                                                                                     |
 | `--gzip-compress`      | Enable GZIP compression for output tiles                                                                                                                   |
 | `--disable-decimation` | Disable decimation during intermediate file generation and keep original point density                                                                     |
+| `--color-8bit`         | Treat input LAS RGB as 8-bit (0..=255) stored in the 16-bit color fields and scale up to 16-bit. Use for scanners (e.g. XGRIDS) that write 8-bit RGB; without it such clouds render nearly black. |
 
 ### Example
 

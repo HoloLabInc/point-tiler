@@ -76,6 +76,7 @@ Rust をインストールした後、このリポジトリをダウンロード
 | `--meshopt`            | meshopt 圧縮を有効化（`EXT_meshopt_compression`）                                                                             |
 | `--gzip-compress`      | 出力タイルの GZIP 圧縮を有効化                                                                                                |
 | `--disable-decimation` | 中間ファイル生成時の decimation を無効化し、元の点密度を保持する                                                              |
+| `--color-8bit`         | 入力LASのRGBを8bit値(0..=255)とみなし16bitへスケールする。XGRIDS等の8bit RGBを16bitフィールドに格納したデータ向け。指定しないと点群がほぼ黒くなる。 |
 
 ### 使用例
 
