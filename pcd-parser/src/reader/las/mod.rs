@@ -13,14 +13,20 @@ pub struct LasPointReader {
     pub files: Vec<PathBuf>,
     pub current_file_index: usize,
     pub current_reader: Option<Reader>,
+    /// When true, treat the LAS RGB fields as 8-bit values (0..=255) stored in the
+    /// 16-bit color slots and scale them up to 16-bit. Some scanners (e.g. XGRIDS)
+    /// write 8-bit RGB, which otherwise renders nearly black after the 16-bit
+    /// normalization in `Point::to_rgb8_normalized()`.
+    pub color_8bit: bool,
 }
 
 impl LasPointReader {
-    pub fn new(files: Vec<PathBuf>) -> io::Result<Self> {
+    pub fn new(files: Vec<PathBuf>, color_8bit: bool) -> io::Result<Self> {
         Ok(Self {
             files,
             current_file_index: 0,
             current_reader: None,
+            color_8bit,
         })
     }
 
@@ -47,13 +53,25 @@ impl LasPointReader {
         }
     }
 
-    pub fn convert_las_point(las_point: las::Point) -> Point {
+    pub fn convert_las_point(las_point: las::Point, color_8bit: bool) -> Point {
+        // Scale an 8-bit channel (0..=255) up to the full 16-bit range (255 -> 65535).
+        let scale8 = |v: u16| -> u16 { v.min(255) * 257 };
         let color = las_point
             .color
-            .map(|c| Color {
-                r: c.red,
-                g: c.green,
-                b: c.blue,
+            .map(|c| {
+                if color_8bit {
+                    Color {
+                        r: scale8(c.red),
+                        g: scale8(c.green),
+                        b: scale8(c.blue),
+                    }
+                } else {
+                    Color {
+                        r: c.red,
+                        g: c.green,
+                        b: c.blue,
+                    }
+                }
             })
             .unwrap_or(Color {
                 r: 65535,
@@ -92,10 +110,11 @@ impl PointReader for LasPointReader {
                 }
             }
 
+            let color_8bit = self.color_8bit;
             let reader = self.current_reader.as_mut().unwrap();
             match reader.points().next() {
                 Some(Ok(las_point)) => {
-                    let p = Self::convert_las_point(las_point);
+                    let p = Self::convert_las_point(las_point, color_8bit);
                     return Ok(Some(p));
                 }
                 Some(Err(e)) => {

@@ -81,6 +81,12 @@ struct Cli {
 
     #[arg(long)]
     disable_decimation: bool,
+
+    /// Treat input LAS RGB as 8-bit (0..=255) and scale up to 16-bit.
+    /// Use this for scanners (e.g. XGRIDS) that store 8-bit RGB in the
+    /// 16-bit color fields; without it such point clouds render nearly black.
+    #[arg(long)]
+    color_8bit: bool,
 }
 
 const IN_MEMORY_WORKFLOW_MULTIPLIER: u64 = 5;
@@ -793,7 +799,7 @@ fn in_memory_workflow(
         .flat_map(|file| {
             let mut reader: Box<dyn PointReader> = match extension {
                 Extension::Las | Extension::Laz => {
-                    Box::new(LasPointReader::new(vec![file.clone()]).unwrap())
+                    Box::new(LasPointReader::new(vec![file.clone()], args.color_8bit).unwrap())
                 }
                 Extension::Csv | Extension::Txt => {
                     Box::new(CsvPointReader::new(vec![file.clone()]).unwrap())
@@ -963,6 +969,7 @@ fn external_sort_workflow(
         let extension = check_and_get_extension(&input_files).unwrap();
         let epsg_in = args.input_epsg;
         let epsg_out = args.output_epsg;
+        let color_8bit = args.color_8bit;
 
         log::info!("memory budget: {}", format_size(max_memory_mb_bytes as u64));
         log::info!("reader chunk target: {}", format_size(one_chunk_mem as u64));
@@ -979,6 +986,7 @@ fn external_sort_workflow(
             let chunk = chunk.to_vec();
             let tx = tx.clone();
             let extension_copy = extension;
+            let color_8bit = color_8bit;
 
             let handle = thread::spawn(move || {
                 // Create a transformer per thread
@@ -988,7 +996,7 @@ fn external_sort_workflow(
                 let mut buffer = Vec::with_capacity(default_chunk_points_len);
                 let mut reader: Box<dyn PointReader> = match extension_copy {
                     Extension::Las | Extension::Laz => {
-                        Box::new(LasPointReader::new(chunk).unwrap())
+                        Box::new(LasPointReader::new(chunk, color_8bit).unwrap())
                     }
                     Extension::Csv | Extension::Txt => {
                         Box::new(CsvPointReader::new(chunk).unwrap())
@@ -1236,6 +1244,7 @@ fn main() -> std::io::Result<()> {
     log::info!("gzip compress: {}", args.gzip_compress);
     log::info!("meshopt: {}", args.meshopt);
     log::info!("disable decimation: {}", args.disable_decimation);
+    log::info!("color 8bit: {}", args.color_8bit);
 
     let start = std::time::Instant::now();
 
